@@ -1,0 +1,38 @@
+{
+ "platform": "linux 6.18.44-fc-v2641",
+ "cpus": 4,
+ "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+ "mem_gb": 16,
+ "viewport": "1920x1080",
+ "headless": true,
+ "measured_at": "2026-12-16T15:15:19.054Z",
+ "data": {
+  "rows_1m": 3660480,
+  "first": "2019-12-31T00:00:00.000Z",
+  "last": "2026-12-16T00:00:00.000Z",
+  "disk_total_bytes": 250518748
+ },
+ "four_chart_first_load_ms": {
+  "cold": 472,
+  "warm": [
+   234,
+   245
+  ]
+ },
+ "step_advance_ms": {
+  "n": 40,
+  "median": 91,
+  "p95": 115,
+  "max": 126
+ },
+ "jump_one_day_ms": [
+  58,
+  76,
+  64
+ ],
+ "play_60x": {
+  "minutes_in_5s": 306,
+  "stopped": true
+ },
+ "js_heap_mb": 58
+}

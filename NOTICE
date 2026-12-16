@@ -1,0 +1,15 @@
+BTC Replay Lab
+本產品包含下列第三方開源軟體：
+
+TradingView Lightweight Charts™
+Copyright (с) 2025 TradingView, Inc. https://www.tradingview.com/
+授權：Apache License 2.0（見 licenses/lightweight-charts-LICENSE.txt）
+
+fancy-canvas 2.1.0 — MIT License, Copyright (c) TradingView, Inc.
+React / React DOM / scheduler 19 — MIT License, Copyright (c) Meta Platforms, Inc. and affiliates.
+zustand 5 — MIT License, Copyright (c) Paul Henschel.
+FastAPI — MIT License；Starlette — BSD-3-Clause；Pydantic — MIT；Uvicorn — BSD-3-Clause；
+HTTPX / httpcore — BSD-3-Clause；anyio / h11 / idna / click 等 — MIT / BSD；tzdata — Apache-2.0。
+
+行情資料來源：Binance 公開歷史資料 https://data.binance.vision/ （BTCUSDT USDⓈ-M 永續合約 1m K 線）。
+資料於使用者本機下載，本專案不隨附、不轉散布行情資料。
