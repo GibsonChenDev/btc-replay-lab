@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react'
+import type React from 'react'
 import { api, fmtN, fmtT, uid } from '../api'
 import type { Drawing } from '../api'
 import { TOOLS, typeLabel } from '../chart/drawings'
 import { describeEvent, useApp } from '../store'
+import { Icon } from './Icons'
+
+const TOOL_GROUPS = [['cursor'], ['trend', 'ray', 'hline', 'hray', 'vline'], ['rect', 'fib', 'text'], ['long', 'short']]
+const PALETTE = ['#2962ff', '#089981', '#f23645', '#f59e0b', '#a855f7', '#e5e7eb']
 
 export function LeftToolbar() {
   const tool = useApp((s) => s.tool)
@@ -11,14 +16,20 @@ export function LeftToolbar() {
   const undoN = useApp((x) => x.undo.length), redoN = useApp((x) => x.redo.length)
   return (
     <aside className="lefttb">
-      {TOOLS.map((t) => (
-        <button key={t.id} className={tool === t.id ? 'on' : ''} data-testid={`tool-${t.id}`} title={t.label + (t.key ? `（${t.key}）` : '')} onClick={() => useApp.setState({ tool: t.id })}>{t.icon}</button>
+      {TOOL_GROUPS.map((g, gi) => (
+        <div className="tool-grp" key={gi}>
+          {g.map((id) => {
+            const t = TOOLS.find((x) => x.id === id)!
+            return <button key={t.id} className={tool === t.id ? 'on' : ''} data-testid={`tool-${t.id}`} aria-label={t.label} data-tip={t.label} data-key={t.key || undefined} onClick={() => useApp.setState({ tool: t.id })}><Icon name={t.id} size={22} /></button>
+          })}
+        </div>
       ))}
-      <hr />
-      <button className={magnet ? 'on' : ''} title="磁吸 OHLC" onClick={() => s.setUi({ magnet: !magnet })}>🧲</button>
-      <button disabled={!undoN} title="復原繪圖（Ctrl+Z）。不可撤銷成交" onClick={() => void s.undoDraw()}>↶</button>
-      <button disabled={!redoN} title="重做繪圖（Ctrl+Y）" onClick={() => void s.redoDraw()}>↷</button>
-      <button title="物件清單" onClick={() => { s.setUi({ bottomOpen: true }); window.dispatchEvent(new CustomEvent('brl-tab', { detail: 'objects' })) }}>☰</button>
+      <div className="tool-grp">
+        <button className={magnet ? 'on' : ''} aria-label="磁吸 OHLC" data-tip="磁吸 OHLC" onClick={() => s.setUi({ magnet: !magnet })}><Icon name="magnet" size={22} /></button>
+        <button disabled={!undoN} aria-label="復原繪圖" data-tip="復原繪圖（不可撤銷成交）" data-key="Ctrl+Z" onClick={() => void s.undoDraw()}><Icon name="undo" size={22} /></button>
+        <button disabled={!redoN} aria-label="重做繪圖" data-tip="重做繪圖" data-key="Ctrl+Y" onClick={() => void s.redoDraw()}><Icon name="redo" size={22} /></button>
+        <button aria-label="物件清單" data-tip="物件清單" onClick={() => { s.setUi({ bottomOpen: true }); window.dispatchEvent(new CustomEvent('brl-tab', { detail: 'objects' })) }}><Icon name="list" size={22} /></button>
+      </div>
     </aside>
   )
 }
@@ -31,25 +42,30 @@ export function SelectionBar() {
   useEffect(() => { setTxt(sel?.text || '') }, [sel?.id, sel?.text])
   if (!sel) return null
   const put = (patch: Partial<Drawing>) => void s.putDrawing({ ...sel, ...patch })
+  const setColor = (c: string) => put({ color: c, ...(sel.type === 'rect' ? { fill: c + '2e' } : {}) })
   const hasText = ['text', 'rect', 'hline', 'hray', 'vline'].includes(sel.type)
   return (
     <div className="selbar" data-testid="selbar" onMouseDown={(e) => e.stopPropagation()}>
-      <span className="dim">{typeLabel(sel.type)}</span>
-      <input type="color" value={sel.color} title="顏色" onChange={(e) => put({ color: e.target.value, ...(sel.type === 'rect' ? { fill: e.target.value + '2e' } : {}) })} />
+      <span className="sel-type">{typeLabel(sel.type)}</span>
+      <i className="sep" />
+      {PALETTE.map((c) => <button key={c} className={`sw ${sel.color.toLowerCase() === c ? 'on' : ''}`} style={{ background: c }} title={c} onClick={() => setColor(c)} />)}
+      <input type="color" value={sel.color} title="自訂顏色" onChange={(e) => setColor(e.target.value)} />
       <select value={sel.width} title="線寬" onChange={(e) => put({ width: Number(e.target.value) })}>{[1, 2, 3, 4].map((w) => <option key={w} value={w}>{w}px</option>)}</select>
-      <button className={sel.dash ? 'on' : ''} title="虛線" onClick={() => put({ dash: !sel.dash })}>┄</button>
-      {(sel.type === 'rect' || sel.type === 'fib') && <button className={sel.extend ? 'on' : ''} title="向右延伸" onClick={() => put({ extend: !sel.extend })}>⟶</button>}
+      <button className={`ico ${sel.dash ? 'on' : ''}`} title="虛線" onClick={() => put({ dash: !sel.dash })}><Icon name="dash" /></button>
+      {(sel.type === 'rect' || sel.type === 'fib') && <button className={sel.extend ? 'on' : ''} data-testid="sel-extend" title={sel.extend ? '目前一路延伸到畫面最右邊；按一下改回固定右邊界' : '目前使用你畫的右邊界；按一下改為一路延伸到最右邊'} onClick={() => put({ extend: !sel.extend })}><Icon name="extend" size={16} />向右延伸</button>}
       {hasText && (<>
+        <i className="sep" />
         <input className="txt" value={txt} placeholder="文字" onChange={(e) => setTxt(e.target.value)} onBlur={() => txt !== (sel.text || '') && put({ text: txt })} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); e.stopPropagation() }} />
         <select value="" title="套用可重用文字（BOS、CHoCH、OB…）" onChange={(e) => e.target.value && put({ text: e.target.value })}>
           <option value="">樣板</option>{texts.map((t) => <option key={t}>{t}</option>)}
         </select>
       </>)}
-      <button className={sel.locked ? 'on' : ''} title="鎖定" onClick={() => put({ locked: !sel.locked })}>🔒</button>
-      <button title="隱藏（可在物件清單恢復）" onClick={() => { put({ hidden: true }); useApp.setState({ selected: null }) }}>🙈</button>
-      <button title="複製（Ctrl+C / Ctrl+V）" onClick={() => void s.putDrawing({ ...sel, id: uid(), locked: false, points: sel.points.map((p) => ({ ...p, p: p.p * 1.002 })), sl: sel.sl != null ? sel.sl * 1.002 : undefined })}>⧉</button>
-      <button title="將目前樣式存為此工具的預設" onClick={() => { const { color, width, dash, fill, extend, fontSize } = sel; s.setUi({ styles: { ...s.ui.styles, [sel.type]: { color, width, dash, fill, extend, fontSize } } }); s.toast('ok', '已儲存為預設樣式') }}>★</button>
-      <button title="刪除（Delete）" onClick={() => void s.deleteDrawing(sel.id)}>🗑</button>
+      <i className="sep" />
+      <button className={`ico ${sel.locked ? 'on' : ''}`} title="鎖定" onClick={() => put({ locked: !sel.locked })}><Icon name={sel.locked ? 'lock' : 'unlock'} /></button>
+      <button className="ico" title="隱藏（可在物件清單恢復）" onClick={() => { put({ hidden: true }); useApp.setState({ selected: null }) }}><Icon name="eyeOff" /></button>
+      <button className="ico" title="複製（Ctrl+C / Ctrl+V）" onClick={() => void s.putDrawing({ ...sel, id: uid(), locked: false, points: sel.points.map((p) => ({ ...p, p: p.p * 1.002 })), sl: sel.sl != null ? sel.sl * 1.002 : undefined })}><Icon name="copy" /></button>
+      <button className="ico" title="將目前樣式存為此工具的預設" onClick={() => { const { color, width, dash, fill, extend, fontSize } = sel; s.setUi({ styles: { ...s.ui.styles, [sel.type]: { color, width, dash, fill, extend, fontSize } } }); s.toast('ok', '已儲存為預設樣式') }}><Icon name="star" /></button>
+      <button className="ico danger" title="刪除（Delete）" onClick={() => void s.deleteDrawing(sel.id)}><Icon name="trash" /></button>
     </div>
   )
 }
@@ -102,9 +118,9 @@ export function OrderPanel() {
   return (
     <aside className="rightp">
       <div className="acct">
+        <div className="eq"><span><Icon name="wallet" size={14} />權益（USDT）<em className="lev">{bt.leverage || 1}x 全倉</em></span><b>{fmtN(bt.equity)}</b></div>
         <div><span>已實現餘額</span><b data-testid="balance">{fmtN(bt.balance)}</b></div>
-        <div><span>未實現損益</span><b className={Number(bt.unrealized) >= 0 ? 'up' : 'down'}>{fmtN(bt.unrealized)}</b></div>
-        <div><span>權益</span><b>{fmtN(bt.equity)}</b></div>
+        <div><span>未實現損益</span><b className={Number(bt.unrealized) > 0 ? 'up' : Number(bt.unrealized) < 0 ? 'down' : ''}>{fmtN(bt.unrealized)}</b></div>
         <div><span>最新收盤</span><b data-testid="last-close">{fmtN(bt.last_close, 1)}</b></div>
       </div>
       {noCost
@@ -123,7 +139,7 @@ export function OrderPanel() {
           <button className={typ === 'limit' ? 'on' : ''} data-testid="type-limit" onClick={() => setTyp('limit')}>限價</button>
         </div>
         <label>保證金佔餘額 %<span className="row2"><input data-testid="pct" value={pct} placeholder="例：2" inputMode="decimal" onChange={(e) => applyPct(e.target.value.trim())} />
-          {[1, 2, 5, 10].map((p) => <button key={p} type="button" onClick={() => applyPct(String(p))}>{p}%</button>)}</span></label>
+          {[1, 2, 5, 10].map((p) => <button key={p} type="button" className={pct === String(p) ? 'on' : ''} onClick={() => applyPct(String(p))}>{p}%</button>)}</span></label>
         <label>數量（BTC）<input data-testid="qty" value={f.qty} inputMode="decimal" onChange={(e) => { setPct(''); setF({ ...f, qty: e.target.value.trim() }) }} /></label>
         {typ === 'limit' && inp('limit', '限價', 'limit')}
         {inp('sl', 'SL（選填）', 'sl', '未設定則 R 顯示 N/A')}
@@ -207,12 +223,26 @@ export function BottomPanel() {
   }, [])
   const tabs: [string, string][] = [['position', '持倉'], ['orders', '委託'], ['trades', '交易紀錄'], ['alerts', '提醒'], ['log', '日誌'], ['objects', '物件清單']]
   const ds = Object.values(bt?.drawings || {})
+  const counts: Record<string, number> = {
+    position: bt?.position ? 1 : 0, orders: (bt?.entry_order ? 1 : 0) + (bt?.reduce_orders.length || 0), trades: bt?.trades.length || 0,
+    alerts: bt?.alerts.filter((a) => a.triggered_T == null).length || 0, objects: ds.length,
+  }
+  // 拖曳上緣調整面板高度
+  const startResize = (e: React.MouseEvent) => {
+    e.preventDefault()
+    const y0 = e.clientY, h0 = useApp.getState().ui.bottomH || 200
+    const mv = (ev: MouseEvent) => s.setUi({ bottomH: Math.max(96, Math.min(Math.round(window.innerHeight * 0.6), h0 + y0 - ev.clientY)) })
+    const up = () => { window.removeEventListener('mousemove', mv); window.removeEventListener('mouseup', up); document.body.classList.remove('resizing') }
+    document.body.classList.add('resizing')
+    window.addEventListener('mousemove', mv); window.addEventListener('mouseup', up)
+  }
   return (
     <section className="bottom">
+      <div className="resizer" title="拖曳調整高度" onMouseDown={startResize} />
       <div className="tabs">
-        {tabs.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} data-testid={`tab-${k}`} onClick={() => setTab(k)}>{l}{k === 'objects' && ds.length ? ` (${ds.length})` : ''}</button>)}
+        {tabs.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} data-testid={`tab-${k}`} onClick={() => setTab(k)}>{l}{counts[k] ? <em className="badge">{counts[k]}</em> : null}</button>)}
         <span className="grow" />
-        <button onClick={() => s.setUi({ bottomOpen: false })}>▾</button>
+        <button className="ico" title="收合面板" onClick={() => s.setUi({ bottomOpen: false })}><Icon name="chevDown" /></button>
       </div>
       <div className="tabbody">
         {!bt ? <div className="dim pad">尚未開啟回測</div> : tab === 'position' ? (

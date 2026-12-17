@@ -13,6 +13,9 @@ export interface UiSettings {
   styles: Record<string, Partial<Drawing>>
   rightOpen: boolean
   bottomOpen: boolean
+  bottomH: number
+  /** 設定版本：用於一次性遷移舊預設值 */
+  v: number
   texts: string[]
 }
 export const DEFAULT_UI: UiSettings = {
@@ -25,6 +28,8 @@ export const DEFAULT_UI: UiSettings = {
   styles: {},
   rightOpen: true,
   bottomOpen: true,
+  bottomH: 200,
+  v: 2,
   texts: ['BOS', 'CHoCH', 'Swing High', 'Swing Low', 'OB', 'FVG', 'Liquidity Sweep', 'EQH', 'EQL'],
 }
 export const SPEEDS: { label: string; n: number; delay: number }[] = [
@@ -107,6 +112,13 @@ export const useApp = create<AppState>((set, get) => ({
     const settings = await api.settings()
     const ui: UiSettings = { ...DEFAULT_UI, ...(settings.ui || {}) }
     ui.charts = [0, 1, 2, 3].map((i) => ui.charts?.[i] || DEFAULT_UI.charts[i])
+    if ((settings.ui?.v ?? 1) < 2) {
+      // v2：矩形預設不再向右延伸。舊版「存為預設樣式」會連同延伸一起記住，這裡只清掉該欄位。
+      const rect = { ...(ui.styles?.rect || {}) }
+      delete rect.extend
+      ui.styles = { ...ui.styles, rect }
+      ui.v = 2
+    }
     set({ settings, ui, ready: true })
     const last = settings.last_backtest
     if (last) {

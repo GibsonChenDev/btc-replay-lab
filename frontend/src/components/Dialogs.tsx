@@ -4,13 +4,14 @@ import { createChart, LineSeries } from 'lightweight-charts'
 import type { UTCTimestamp } from 'lightweight-charts'
 import { api, fmtN, fmtT, MIN, TPE, validTf } from '../api'
 import { useApp } from '../store'
+import { Icon } from './Icons'
 
 const close = () => useApp.setState({ dialog: null })
 export function Modal({ title, children, wide, onClose }: { title: string; children: ReactNode; wide?: boolean; onClose?: () => void }) {
   return (
     <div className="modal-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) (onClose || close)() }}>
       <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-label={title}>
-        <div className="modal-h"><b>{title}</b><button onClick={onClose || close}>✕</button></div>
+        <div className="modal-h"><b>{title}</b><button className="ico" aria-label="關閉" onClick={onClose || close}><Icon name="close" /></button></div>
         <div className="modal-b">{children}</div>
       </div>
     </div>
@@ -449,7 +450,7 @@ export function HelpDialog() {
     <Modal title="說明、快捷鍵與授權" wide>
       <h4>快捷鍵</h4>
       <table className="small"><tbody>
-        {[['Space', '播放 / 暫停'], ['→', 'Next Bar（作用中圖的下一個收盤邊界）'], ['Shift + →', '+1 分鐘'], ['Alt+T / H / J / V / R / F', '趨勢線 / 水平線 / 水平射線 / 垂直線 / 矩形 / Fibonacci'], ['Esc', '取消繪圖、回到游標'], ['Delete', '刪除選取的繪圖物件'], ['Ctrl+Z / Ctrl+Y', '繪圖復原 / 重做（不可撤銷成交）'], ['Ctrl+C / Ctrl+V', '複製 / 貼上選取的繪圖物件'], ['Alt+S', '截圖（存入資料目錄 screenshots）'], ['滑鼠右鍵', '價格提醒、暫停價、預填限價單、物件操作、重設檢視'], ['滾輪 / 拖曳座標軸', '時間軸與價格軸縮放']].map(([k, v]) => <tr key={k}><td><kbd>{k}</kbd></td><td>{v}</td></tr>)}
+        {[['Space', '播放 / 暫停'], ['→', 'Next Bar（作用中圖的下一個收盤邊界）'], ['Shift + →', '+1 分鐘'], ['Alt+T / H / J / V / R / F', '趨勢線 / 水平線 / 水平射線 / 垂直線 / 矩形 / Fibonacci'], ['Esc', '取消繪圖、回到游標'], ['矩形右邊界', '預設停在你畫的位置；選取後拉四邊中點的方塊可單獨調整一邊。上方工具列或右鍵選單可切換「向右延伸」'], ['Delete', '刪除選取的繪圖物件'], ['Ctrl+Z / Ctrl+Y', '繪圖復原 / 重做（不可撤銷成交）'], ['Ctrl+C / Ctrl+V', '複製 / 貼上選取的繪圖物件'], ['Alt+S', '截圖（存入資料目錄 screenshots）'], ['滑鼠右鍵', '價格提醒、暫停價、預填限價單、物件操作、重設檢視'], ['滾輪 / 拖曳座標軸', '時間軸與價格軸縮放']].map(([k, v]) => <tr key={k}><td><kbd>{k}</kbd></td><td>{v}</td></tr>)}
       </tbody></table>
       <h4>模型限制（首版簡化模型）</h4>
       <ul className="small">

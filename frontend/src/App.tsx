@@ -1,10 +1,12 @@
 import { useEffect } from 'react'
+import type React from 'react'
 import { api, fmtT, uid } from './api'
 import { shooters } from './chart/bus'
 import { ChartPane } from './chart/ChartPane'
 import { BacktestsDialog, BackupDialog, DataDialog, HelpDialog, NewBacktestDialog, ReportDialog, RewindDialog, SeenDialog, SettingsDialog, StrategiesDialog } from './components/Dialogs'
 import { BottomPanel, LeftToolbar, OrderPanel, SelectionBar } from './components/Panels'
-import { TopBar } from './components/TopBar'
+import { Icon } from './components/Icons'
+import { ReplayBar, TopBar } from './components/TopBar'
 import { useApp } from './store'
 
 async function screenshot() {
@@ -61,7 +63,7 @@ export default function App() {
   }, [])
   const n = s.ui.layout
   return (
-    <div className={`app ${s.ui.rightOpen ? '' : 'no-right'} ${s.ui.bottomOpen ? '' : 'no-bottom'}`}>
+    <div className={`app ${s.ui.rightOpen ? '' : 'no-right'} ${s.ui.bottomOpen ? '' : 'no-bottom'}`} style={{ '--bottom-h': `${s.ui.bottomH || 200}px` } as React.CSSProperties}>
       <TopBar onShot={() => void screenshot()} />
       <LeftToolbar />
       <main className={`charts l${n}`}>
@@ -72,14 +74,21 @@ export default function App() {
         {s.bt?.at_end && <div className="chart-banner" data-testid="end-banner">已到回測區間終點 {fmtT(s.bt.end_T)}，持倉、委託與未實現損益皆保留。
           <button onClick={() => void api.setEnd(s.bt!.id, s.bt!.end_T! + 86400_000).then((b) => useApp.setState({ bt: b, lastStop: null }))}>延長 1 天</button>
           <button onClick={() => void api.setEnd(s.bt!.id, null).then((b) => useApp.setState({ bt: b, lastStop: null }))}>取消終點</button></div>}
-        {!s.bt && s.ready && <div className="welcome"><h2>BTC Replay Lab</h2><p>BTCUSDT 永續合約歷史回放與手動模擬交易練習</p>
-          <div className="btns"><button className="primary" onClick={() => useApp.setState({ dialog: 'data' })}>1. 下載行情資料</button><button className="primary" onClick={() => useApp.setState({ dialog: 'new' })}>2. 建立回測</button><button onClick={() => useApp.setState({ dialog: 'list' })}>開啟既有回測</button></div></div>}
+        {!s.bt && s.ready && <div className="welcome"><div className="welcome-card">
+          <div className="welcome-logo">₿</div>
+          <h2>BTC Replay Lab</h2><p>BTCUSDT 永續合約歷史回放與手動模擬交易練習</p>
+          <div className="welcome-steps">
+            <button onClick={() => useApp.setState({ dialog: 'data' })}><em>1</em><Icon name="database" size={20} /><b>下載行情資料</b><small>Binance 官方歷史 K 線</small></button>
+            <button onClick={() => useApp.setState({ dialog: 'new' })}><em>2</em><Icon name="plus" size={20} /><b>建立回測</b><small>選擇起點、資金與槓桿</small></button>
+            <button onClick={() => useApp.setState({ dialog: 'list' })}><em>3</em><Icon name="folder" size={20} /><b>開啟既有回測</b><small>接續上次的進度</small></button>
+          </div></div></div>}
       </main>
+      <ReplayBar />
       {s.ui.rightOpen ? <OrderPanel /> : null}
-      <button className="toggle-right" title="收合 / 展開下單面板" onClick={() => s.setUi({ rightOpen: !s.ui.rightOpen })}>{s.ui.rightOpen ? '›' : '‹'}</button>
-      {s.ui.bottomOpen ? <BottomPanel /> : <button className="toggle-bottom" onClick={() => s.setUi({ bottomOpen: true })}>▴ 持倉 / 委託 / 交易紀錄 / 日誌</button>}
+      <button className="toggle-right" title="收合 / 展開下單面板" onClick={() => s.setUi({ rightOpen: !s.ui.rightOpen })}><Icon name={s.ui.rightOpen ? 'chevRight' : 'chevLeft'} size={14} /></button>
+      {s.ui.bottomOpen ? <BottomPanel /> : <button className="toggle-bottom" onClick={() => s.setUi({ bottomOpen: true })}><Icon name="chevUp" size={14} />持倉 / 委託 / 交易紀錄 / 日誌 / 物件清單</button>}
       <footer className="status">
-        <span>{s.bt ? `${s.bt.name} · ${s.bt.strategy?.strategy_name ?? ''} v${s.bt.strategy?.version ?? ''}` : ''}</span>
+        <span className="st-name">{s.bt ? <><i className={`st-dot ${s.playing ? 'live' : ''}`} />{`${s.bt.name} · ${s.bt.strategy?.strategy_name ?? ''} v${s.bt.strategy?.version ?? ''}`}</> : ''}</span>
         <span className="grow" />
         <span>模擬交易 · 不含資金費率 · 全倉強平為簡化模型 · 時間顯示 Asia/Taipei</span>
         <span>Charts by <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView</a> Lightweight Charts™</span>

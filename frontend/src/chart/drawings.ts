@@ -6,6 +6,8 @@ export interface Proj {
   y(p: number): number | null
   w: number
   h: number
+  /** 目前圖表週期的毫秒數（用於量測標籤的根數） */
+  ms?: number
 }
 export const TOOLS: { id: string; label: string; icon: string; pts: number; key?: string }[] = [
   { id: 'cursor', label: '游標', icon: '⌖', pts: 0, key: 'Esc' },
@@ -14,7 +16,7 @@ export const TOOLS: { id: string; label: string; icon: string; pts: number; key?
   { id: 'hline', label: '水平線', icon: '─', pts: 1, key: 'Alt+H' },
   { id: 'hray', label: '水平射線', icon: '⟼', pts: 1, key: 'Alt+J' },
   { id: 'vline', label: '垂直線', icon: '│', pts: 1, key: 'Alt+V' },
-  { id: 'rect', label: '矩形延伸區（OB / FVG）', icon: '▭', pts: 2, key: 'Alt+R' },
+  { id: 'rect', label: '矩形（OB / FVG，可選向右延伸）', icon: '▭', pts: 2, key: 'Alt+R' },
   { id: 'text', label: '文字標註', icon: 'T', pts: 1 },
   { id: 'fib', label: 'Fibonacci Retracement', icon: '≡', pts: 2, key: 'Alt+F' },
   { id: 'long', label: 'Long Position（風報比，不送單）', icon: '⇧', pts: 1 },
@@ -26,7 +28,7 @@ export const DEFAULT_STYLE: Record<string, Partial<Drawing>> = {
   hline: { color: '#f59e0b', width: 1 },
   hray: { color: '#f59e0b', width: 1 },
   vline: { color: '#9ca3af', width: 1, dash: true },
-  rect: { color: '#a855f7', width: 1, fill: 'rgba(168,85,247,0.18)', extend: true },
+  rect: { color: '#a855f7', width: 1, fill: 'rgba(168,85,247,0.18)', extend: false },
   text: { color: '#e5e7eb', width: 1, fontSize: 13 },
   fib: { color: '#eab308', width: 1 },
   long: { color: '#089981', width: 1 },
@@ -72,7 +74,12 @@ export function handles(d: Drawing, pr: Proj): { x: number; y: number; i: number
   }
   d.points.forEach((_p, i) => { if (ok(g.xs[i]) && ok(g.ys[i])) out.push({ x: g.xs[i]!, y: g.ys[i]!, i }) })
   if (d.type === 'rect' && out.length === 2) {
-    out.push({ x: out[0].x, y: out[1].y, i: 2 }, { x: out[1].x, y: out[0].y, i: 3 })
+    const [a, b] = out
+    out.push({ x: a.x, y: b.y, i: 2 }, { x: b.x, y: a.y, i: 3 })
+    // 四邊中點：4 左、5 右、6 上、7 下，可單獨拉動一個邊界
+    const l = Math.min(a.x, b.x), r = Math.max(a.x, b.x), t = Math.min(a.y, b.y), bt = Math.max(a.y, b.y)
+    if (r - l > 28) out.push({ x: (l + r) / 2, y: t, i: 6 }, { x: (l + r) / 2, y: bt, i: 7 })
+    if (bt - t > 28) out.push({ x: l, y: (t + bt) / 2, i: 4 }, { x: r, y: (t + bt) / 2, i: 5 })
   }
   return out
 }
@@ -148,6 +155,18 @@ export function render(c: CanvasRenderingContext2D, d: Drawing, pr: Proj, select
         c.fillRect(l, t, r - l, b - t)
         c.strokeRect(l, t, r - l, b - t)
         if (d.text) { c.fillStyle = d.color; c.fillText(d.text, l + 4, t + 14) }
+        if (selected) {
+          // 量測標籤：價差、百分比、根數（延伸時不計根數）
+          const pa = d.points[0].p, pb = d.points[1].p
+          const hi = Math.max(pa, pb), lo = Math.min(pa, pb)
+          const bars = pr.ms ? Math.round(Math.abs(d.points[1].t - d.points[0].t) / pr.ms) : null
+          const txt = `${fmtP(hi - lo)}（${lo > 0 ? ((hi / lo - 1) * 100).toFixed(2) : '0.00'}%）` + (d.extend ? ' · 向右延伸' : bars != null ? ` · ${bars} 根` : '')
+          c.setLineDash([]); c.font = '11px -apple-system, "Segoe UI", "Microsoft JhengHei", sans-serif'
+          const tw = c.measureText(txt).width + 12
+          const lx = Math.max(4, Math.min(l, pr.w - tw - 4)), ly = Math.min(b + 6, pr.h - 22)
+          c.fillStyle = '#2962ff'; c.beginPath(); c.roundRect(lx, ly, tw, 18, 3); c.fill()
+          c.fillStyle = '#fff'; c.fillText(txt, lx + 6, ly + 13)
+        }
       }
       break
     case 'fib':
@@ -184,8 +203,9 @@ export function render(c: CanvasRenderingContext2D, d: Drawing, pr: Proj, select
   if (selected) {
     c.setLineDash([])
     for (const h of handles(d, pr)) {
-      c.beginPath(); c.arc(h.x, h.y, 4.5, 0, Math.PI * 2)
-      c.fillStyle = '#131722'; c.fill(); c.strokeStyle = d.locked ? '#6b7280' : '#2962ff'; c.lineWidth = 1.5; c.stroke()
+      c.beginPath()
+      if (h.i >= 4) c.rect(h.x - 4, h.y - 4, 8, 8); else c.arc(h.x, h.y, 5, 0, Math.PI * 2)
+      c.fillStyle = '#ffffff'; c.fill(); c.strokeStyle = d.locked ? '#6b7280' : '#2962ff'; c.lineWidth = 1.5; c.stroke()
     }
   }
   c.restore()
@@ -212,6 +232,14 @@ export function applyDrag(orig: Drawing, part: 'body' | number, from: Pt, to: Pt
   }
   if (d.type === 'rect' && (part === 2 || part === 3)) {
     if (part === 2) { d.points[0].t = to.t; d.points[1].p = to.p } else { d.points[1].t = to.t; d.points[0].p = to.p }
+    return d
+  }
+  if (d.type === 'rect' && typeof part === 'number' && part >= 4 && part <= 7) {
+    const [a, b] = d.points
+    if (part === 4) (a.t <= b.t ? a : b).t = to.t
+    else if (part === 5) { (a.t <= b.t ? b : a).t = to.t; d.extend = false } // 拉右邊界即改為固定右緣
+    else if (part === 6) (a.p >= b.p ? a : b).p = to.p
+    else (a.p >= b.p ? b : a).p = to.p
     return d
   }
   if (typeof part === 'number' && d.points[part]) d.points[part] = { t: to.t, p: to.p }

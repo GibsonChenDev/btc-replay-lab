@@ -9,6 +9,7 @@ import { useApp } from '../store'
 import { crossBus, probes, resetters, shooters } from './bus'
 import { applyDrag, DEFAULT_STYLE, hitTest, render, TOOLS } from './drawings'
 import type { Proj } from './drawings'
+import { Icon } from '../components/Icons'
 
 const UP = '#089981', DOWN = '#f23645'
 const ct = (ms: number) => ((ms + TPE) / 1000) as UTCTimestamp
@@ -78,7 +79,7 @@ export function ChartPane({ index }: { index: number }) {
     return locate(b, t) // 包含該時間的 K 線
   }
   const proj = (w: number, h: number): Proj => ({
-    w, h,
+    w, h, ms: rt.ms,
     x: (t) => { const l = logicalOf(t); return l == null || !rt.chart ? null : rt.chart.timeScale().logicalToCoordinate(l as Logical) },
     y: (p) => rt.candle?.priceToCoordinate(p) ?? null,
   })
@@ -194,11 +195,19 @@ export function ChartPane({ index }: { index: number }) {
     const el = host.current!
     const chart = createChart(el, {
       autoSize: true,
-      layout: { background: { color: '#131722' }, textColor: '#b2b5be', fontSize: 11, attributionLogo: true, panes: { separatorColor: '#2a2e39' } },
-      grid: { vertLines: { color: '#1c2030' }, horzLines: { color: '#1c2030' } },
-      crosshair: { mode: 0 },
-      rightPriceScale: { borderColor: '#2a2e39' },
-      timeScale: { borderColor: '#2a2e39', timeVisible: true, secondsVisible: false, rightOffset: 8, shiftVisibleRangeOnNewBar: true },
+      layout: {
+        background: { color: '#131722' }, textColor: '#b2b5be', fontSize: 11, attributionLogo: true,
+        fontFamily: '-apple-system, "Segoe UI", "Microsoft JhengHei UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif',
+        panes: { separatorColor: '#2a2e39', separatorHoverColor: 'rgba(41,98,255,0.25)' },
+      },
+      grid: { vertLines: { color: 'rgba(42,46,57,0.45)' }, horzLines: { color: 'rgba(42,46,57,0.45)' } },
+      crosshair: {
+        mode: 0,
+        vertLine: { color: '#9598a1', width: 1, style: LineStyle.Dashed, labelBackgroundColor: '#363a45' },
+        horzLine: { color: '#9598a1', width: 1, style: LineStyle.Dashed, labelBackgroundColor: '#363a45' },
+      },
+      rightPriceScale: { borderColor: '#2a2e39', scaleMargins: { top: 0.08, bottom: 0.2 } },
+      timeScale: { borderColor: '#2a2e39', timeVisible: true, secondsVisible: false, rightOffset: 12, minBarSpacing: 1, shiftVisibleRangeOnNewBar: true },
       localization: {
         locale: 'zh-TW',
         timeFormatter: (t: Time) => { const ms = (t as number) * 1000 - TPE; return `${fmtT(ms)}（${fmtWd(ms)}）` },
@@ -264,8 +273,9 @@ export function ChartPane({ index }: { index: number }) {
     if (!chart) return
     if (showVol && !rt.vol) {
       rt.vol = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false })
-      chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } })
+      chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.84, bottom: 0 } })
     } else if (!showVol && rt.vol) { chart.removeSeries(rt.vol); rt.vol = null }
+    chart.priceScale('right').applyOptions({ scaleMargins: { top: 0.08, bottom: showVol ? 0.2 : 0.06 } })
     if (rsiCfg.show && !rt.rsi) {
       rt.rsi = chart.addSeries(LineSeries, { color: '#7e57c2', lineWidth: 1, priceLineVisible: false, lastValueVisible: true, priceFormat: { type: 'price', precision: 2, minMove: 0.01 } }, 1)
       rt.rsi.createPriceLine({ price: 70, color: '#4b5563', lineStyle: LineStyle.Dashed, lineWidth: 1, axisLabelVisible: false })
@@ -292,7 +302,7 @@ export function ChartPane({ index }: { index: number }) {
   }
   function resetView() {
     const n = rt.bars.length
-    rt.chart?.timeScale().setVisibleLogicalRange({ from: n - 130, to: n + 8 })
+    rt.chart?.timeScale().setVisibleLogicalRange({ from: n - 130, to: n + 12 })
     rt.chart?.priceScale('right').applyOptions({ autoScale: true })
   }
   const opts = () => ({ rsi: rt.rsiP, rsiLive: rt.rsiLive })
@@ -541,34 +551,44 @@ export function ChartPane({ index }: { index: number }) {
   return (
     <div className={`pane ${active ? 'active' : ''}`} data-testid={`chart-${index}`} data-tf={tf}>
       <div className="legend">
-        <b>BTCUSDT.P</b> <span className="tf">{tf}</span>
-        {lg && (<>
-          <span className={lg[4] >= lg[1] ? 'up' : 'down'}> O <i>{fmtN(lg[1], 1)}</i> H <i>{fmtN(lg[2], 1)}</i> L <i>{fmtN(lg[3], 1)}</i> C <i data-testid={`close-${index}`}>{fmtN(lg[4], 1)}</i></span>
-          <span className="dim"> V {fmtN(lg[5], 0)}</span>
-          {rsiCfg.show && <span className="rsi"> RSI({rsiCfg.period}) <i data-testid={`rsi-${index}`}>{lg[6] == null ? '—' : lg[6].toFixed(2)}</i></span>}
-          {lg[7] ? <span className="warn"> ⚠ 此 K 含缺漏分鐘</span> : null}
-        </>)}
+        <div className="lg-row">
+          <b className="lg-sym">BTCUSDT.P</b><span className="tf">{tf}</span>
+          {lg && (<>
+            <span className={`ohlc ${lg[4] >= lg[1] ? 'up' : 'down'}`}>
+              <u>開</u><i>{fmtN(lg[1], 1)}</i><u>高</u><i>{fmtN(lg[2], 1)}</i><u>低</u><i>{fmtN(lg[3], 1)}</i><u>收</u><i data-testid={`close-${index}`}>{fmtN(lg[4], 1)}</i>
+              <i className="chg">{lg[4] >= lg[1] ? '+' : '−'}{fmtN(Math.abs(lg[4] - lg[1]), 1)}（{lg[4] >= lg[1] ? '+' : '−'}{lg[1] ? (Math.abs(lg[4] / lg[1] - 1) * 100).toFixed(2) : '0.00'}%）</i>
+            </span>
+            {lg[7] ? <span className="warn">⚠ 此 K 含缺漏分鐘</span> : null}
+          </>)}
+        </div>
+        {lg && (showVol || rsiCfg.show) && (
+          <div className="lg-row sub">
+            {showVol && <span className="vol"><u>Vol</u><i>{fmtN(lg[5], 0)}</i></span>}
+            {rsiCfg.show && <span className="rsi"><u>RSI {rsiCfg.period}</u><i data-testid={`rsi-${index}`}>{lg[6] == null ? '—' : lg[6].toFixed(2)}</i></span>}
+          </div>
+        )}
       </div>
-      <button className="to-latest" title="回到最新" onClick={() => rt.chart?.timeScale().scrollToRealTime()}>⇥</button>
+      <button className="to-latest" title="回到最新 K 線" onClick={() => rt.chart?.timeScale().scrollToRealTime()}><Icon name="toEnd" size={16} /></button>
       {empty && <div className="empty">此時間點之前沒有可用行情</div>}
       <div className="chart-host" ref={host} />
       {menu && (
-        <div className="ctx" style={{ left: Math.min(menu.x, (host.current?.clientWidth || 400) - 230), top: Math.min(menu.y, (host.current?.clientHeight || 400) - 250) }} onMouseLeave={() => setMenu(null)}>
+        <div className="ctx" style={{ left: Math.min(menu.x, (host.current?.clientWidth || 400) - 230), top: Math.max(4, Math.min(menu.y, (host.current?.clientHeight || 400) - (hitD ? 420 : 215))) }} onMouseLeave={() => setMenu(null)}>
           <div className="ctx-h">{fmtN(menu.price, 1)}</div>
-          <button onClick={act(() => void st.op('add_alert', { price: String(menu.price), kind: 'alert' }))}>🔔 在此價位新增價格提醒</button>
-          <button onClick={act(() => void st.op('add_alert', { price: String(menu.price), kind: 'stop_price' }))}>⏸ 播放到此價位時暫停</button>
-          <button onClick={act(() => useApp.setState({ orderPrefill: { limit: String(menu.price), n: Date.now() } }))}>✎ 以此價位預填限價單（不送出）</button>
-          <button onClick={act(() => void st.putDrawing({ id: uid(), type: 'hline', points: [{ t: st.bt?.T ?? 0, p: menu.price }], ...(DEFAULT_STYLE.hline as any), ...(st.ui.styles.hline || {}) }))}>─ 在此畫水平線</button>
+          <button onClick={act(() => void st.op('add_alert', { price: String(menu.price), kind: 'alert' }))}><Icon name="bell" size={16} />在此價位新增價格提醒</button>
+          <button onClick={act(() => void st.op('add_alert', { price: String(menu.price), kind: 'stop_price' }))}><Icon name="pauseAt" size={16} />播放到此價位時暫停</button>
+          <button onClick={act(() => useApp.setState({ orderPrefill: { limit: String(menu.price), n: Date.now() } }))}><Icon name="pencil" size={16} />以此價位預填限價單（不送出）</button>
+          <button onClick={act(() => void st.putDrawing({ id: uid(), type: 'hline', points: [{ t: st.bt?.T ?? 0, p: menu.price }], ...(DEFAULT_STYLE.hline as any), ...(st.ui.styles.hline || {}) }))}><Icon name="hline" size={16} />在此畫水平線</button>
           {hitD && (<>
             <hr />
-            {(hitD.type === 'long' || hitD.type === 'short') && <button onClick={act(() => useApp.setState({ orderPrefill: { side: hitD.type as any, limit: String(hitD.points[0].p), sl: String(hitD.sl), tp: String(hitD.points[1].p), n: Date.now() } }))}>✎ 以此風報比預填下單面板（不送出）</button>}
-            <button onClick={act(() => void st.putDrawing({ ...hitD, locked: !hitD.locked }))}>{hitD.locked ? '🔓 解除鎖定' : '🔒 鎖定'}</button>
-            <button onClick={act(() => void st.putDrawing({ ...hitD, hidden: true }))}>🙈 隱藏</button>
-            <button onClick={act(() => void st.putDrawing({ ...hitD, id: uid(), locked: false, points: hitD.points.map((p) => ({ t: p.t + 5 * rt.ms, p: p.p })) }))}>⧉ 複製</button>
-            <button onClick={act(() => void st.deleteDrawing(hitD.id))}>🗑 刪除</button>
+            {(hitD.type === 'long' || hitD.type === 'short') && <button onClick={act(() => useApp.setState({ orderPrefill: { side: hitD.type as any, limit: String(hitD.points[0].p), sl: String(hitD.sl), tp: String(hitD.points[1].p), n: Date.now() } }))}><Icon name="pencil" size={16} />以此風報比預填下單面板（不送出）</button>}
+            {(hitD.type === 'rect' || hitD.type === 'fib') && <button onClick={act(() => void st.putDrawing({ ...hitD, extend: !hitD.extend }))}><Icon name="extend" size={16} />{hitD.extend ? '取消向右延伸（使用固定右邊界）' : '向右延伸到最右邊'}</button>}
+            <button onClick={act(() => void st.putDrawing({ ...hitD, locked: !hitD.locked }))}><Icon name={hitD.locked ? 'unlock' : 'lock'} size={16} />{hitD.locked ? '解除鎖定' : '鎖定'}</button>
+            <button onClick={act(() => void st.putDrawing({ ...hitD, hidden: true }))}><Icon name="eyeOff" size={16} />隱藏</button>
+            <button onClick={act(() => void st.putDrawing({ ...hitD, id: uid(), locked: false, points: hitD.points.map((p) => ({ t: p.t + 5 * rt.ms, p: p.p })) }))}><Icon name="copy" size={16} />複製</button>
+            <button className="danger" onClick={act(() => void st.deleteDrawing(hitD.id))}><Icon name="trash" size={16} />刪除</button>
           </>)}
           <hr />
-          <button onClick={act(() => resetView())}>↺ 重設圖表檢視</button>
+          <button onClick={act(() => resetView())}><Icon name="reset" size={16} />重設圖表檢視</button>
         </div>
       )}
     </div>

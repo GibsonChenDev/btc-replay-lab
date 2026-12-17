@@ -134,6 +134,32 @@ const taipei = (ms) => new Date(ms + 8 * 3600e3).toISOString().slice(0, 16).repl
     check('T06', '拖曳矩形會整體平移', moved.points[0].p !== d0.points[0].p && Math.abs((moved.points[0].p - moved.points[1].p) - (d0.points[0].p - d0.points[1].p)) < 0.02)
     await page.keyboard.press('Control+z'); await idle()
     check('T06', 'Ctrl+Z 復原繪圖', JSON.stringify((await st()).bt.drawings[id].points) === JSON.stringify(d0.points))
+    // ---------- R01 矩形右邊界：預設不延伸、可單獨拉右緣、可延伸到未來、可切換向右延伸 ----------
+    {
+      const maxT = (d) => Math.max(d.points[0].t, d.points[1].t), minT = (d) => Math.min(d.points[0].t, d.points[1].t)
+      const prices = (d) => JSON.stringify(d.points.map((p) => p.p).sort())
+      check('R01', '新畫的矩形預設不向右延伸', d0.extend !== true)
+      const edge = async () => {
+        const d = (await st()).bt.drawings[id]
+        const a = await project(2, d.points[0].t, d.points[0].p), b = await project(2, d.points[1].t, d.points[1].p)
+        return { x: box.x + Math.max(a.x, b.x), y: box.y + (a.y + b.y) / 2 }
+      }
+      let e = await edge()
+      await page.mouse.move(e.x, e.y); await page.mouse.down(); await page.mouse.move(e.x + 70, e.y + 25, { steps: 5 }); await page.mouse.up(); await idle()
+      const r1 = (await st()).bt.drawings[id]
+      check('R01', '拉右邊界只改右緣時間，左緣與上下價位不變', maxT(r1) > maxT(d0) && minT(r1) === minT(d0) && prices(r1) === prices(d0), `右緣 ${taipei(maxT(d0))} → ${taipei(maxT(r1))}`)
+      await page.click('[data-testid=sel-extend]'); await idle()
+      check('R01', '「向右延伸」可開啟（選項保留）', (await st()).bt.drawings[id].extend === true)
+      e = await edge()
+      const b4 = await bars(2), lastX = (await project(2, b4[b4.length - 1][0], b4[b4.length - 1][4])).x
+      await page.mouse.move(e.x, e.y); await page.mouse.down(); await page.mouse.move(box.x + lastX + 45, e.y, { steps: 6 }); await page.mouse.up(); await idle()
+      const r2 = (await st()).bt.drawings[id]
+      check('R01', '延伸中拉右邊界即改回固定右緣，且可放到最新 K 之後', r2.extend === false && maxT(r2) > b4[b4.length - 1][0] && minT(r2) === minT(d0), `右緣 ${taipei(maxT(r2))}`)
+      for (const tf of ['15m', '4H']) await setTf(2, tf)
+      await idle(); await sleep(600)
+      const srvR = await (await fetch(`${URL}api/backtests/${(await st()).bt.id}`)).json()
+      check('R01', '切換週期後右邊界錨點不變（前端與後端）', JSON.stringify((await st()).bt.drawings[id].points) === JSON.stringify(r2.points) && JSON.stringify(srvR.drawings[id].points) === JSON.stringify(r2.points) && srvR.drawings[id].extend === false)
+    }
     await page.screenshot({ path: path.join(OUT, '03-rect-cross-timeframe.png') })
 
     // ---------- 交易：限價掛單、成交、SL/TP、平倉 ----------
